@@ -141,8 +141,3 @@ npm run build
 | Web API | `app/api/problem/route.ts` |
 | データベースとユーザーごとのデータ | `lib/supabase.ts`、`app/page.tsx`、RLS 付きの Supabase `scores` テーブル |
 | リポジトリに secret キーがない | `.env.local` は管理対象外。service_role / secret キーは使用しません |
-
-## 素材と AI の利用
-
-- 外部の画像・アイコン・フォント・音声は使っていません。デザインはシンプルな HTML と CSS です。
-- AI の利用：コードとこの README は、AI アシスタント（Anthropic の Claude）の助けを借りて作成し、動作確認は自分で行いました。
