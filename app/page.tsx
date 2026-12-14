@@ -24,22 +24,22 @@ export default function Home() {
   }
 
   useEffect(() => {
-  (async () => {
-    const { data } = await supabase.auth.getSession();
-    if (!data.session) {
-      const { error } = await supabase.auth.signInAnonymously();
-      if (error) console.error("Sign-in error:", error.message);
-    }
-    loadHistory();
-  })();
+    (async () => {
+      const { data } = await supabase.auth.getSession();
+      if (!data.session) {
+        const { error } = await supabase.auth.signInAnonymously();
+        if (error) console.error("Sign-in error:", error.message);
+      }
+      loadHistory();
+    })();
   }, []);
 
   // flash sequence: show number -> blank 150ms -> next number
   useEffect(() => {
     if (phase !== "flash") return;
-    if (index >= numbers.length) { setPhase("answer"); return; }
     const t = setTimeout(() => {
       if (visible) setVisible(false);
+      else if (index + 1 >= numbers.length) setPhase("answer");
       else { setIndex((i) => i + 1); setVisible(true); }
     }, visible ? speed : 150);
     return () => clearTimeout(t);
@@ -52,12 +52,12 @@ export default function Home() {
   }
 
   async function submit() {
-  setPhase("result");
-  const { error } = await supabase.from("scores").insert({
-    count, digits, speed_ms: speed, correct: isCorrect(numbers, Number(answer)),
-  });
-  if (error) console.error("Insert error:", error.code, error.message);
-  loadHistory();
+    setPhase("result");
+    const { error } = await supabase.from("scores").insert({
+      count, digits, speed_ms: speed, correct: isCorrect(numbers, Number(answer)),
+    });
+    if (error) console.error("Insert error:", error.code, error.message);
+    loadHistory();
   }
 
   return (
