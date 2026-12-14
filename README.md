@@ -44,6 +44,8 @@ create policy "Players can insert their own scores"
   on public.scores for insert to authenticated
   with check ((select auth.uid()) = user_id);
 ```
+<img width="1917" height="855" alt="image" src="https://github.com/user-attachments/assets/4ce25034-b787-460b-a3ca-c9c1ab151437" />
+
 
 Set these variables in the local `.env.local` file:
 
