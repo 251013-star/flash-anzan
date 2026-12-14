@@ -1,69 +1,100 @@
-import Image from "next/image";
+"use client";
+import { useEffect, useState } from "react";
+import { isCorrect, sum } from "@/lib/anzan";
+import { supabase } from "@/lib/supabase";
+
+type Phase = "setup" | "flash" | "answer" | "result";
+type Row = { id: number; count: number; digits: number; speed_ms: number; correct: boolean };
 
 export default function Home() {
+  const [phase, setPhase] = useState<Phase>("setup");
+  const [count, setCount] = useState(5);
+  const [digits, setDigits] = useState(1);
+  const [speed, setSpeed] = useState(1000);
+  const [numbers, setNumbers] = useState<number[]>([]);
+  const [index, setIndex] = useState(0);
+  const [visible, setVisible] = useState(true);
+  const [answer, setAnswer] = useState("");
+  const [history, setHistory] = useState<Row[]>([]);
+
+  async function loadHistory() {
+    const { data } = await supabase.from("scores").select("*")
+      .order("created_at", { ascending: false }).limit(10);
+    setHistory(data ?? []);
+  }
+
+  useEffect(() => {
+    (async () => {
+      const { data } = await supabase.auth.getSession();
+      if (!data.session) await supabase.auth.signInAnonymously();
+      loadHistory();
+    })();
+  }, []);
+
+  // flash sequence: show number -> blank 150ms -> next number
+  useEffect(() => {
+    if (phase !== "flash") return;
+    if (index >= numbers.length) { setPhase("answer"); return; }
+    const t = setTimeout(() => {
+      if (visible) setVisible(false);
+      else { setIndex((i) => i + 1); setVisible(true); }
+    }, visible ? speed : 150);
+    return () => clearTimeout(t);
+  }, [phase, index, visible, numbers, speed]);
+
+  async function start() {
+    const res = await fetch(`/api/problem?count=${count}&digits=${digits}`);
+    const data = await res.json();
+    setNumbers(data.numbers); setIndex(0); setVisible(true); setAnswer(""); setPhase("flash");
+  }
+
+  async function submit() {
+    setPhase("result");
+    await supabase.from("scores").insert({
+      count, digits, speed_ms: speed, correct: isCorrect(numbers, Number(answer)),
+    });
+    loadHistory();
+  }
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
+    <main style={{ maxWidth: 480, margin: "40px auto", textAlign: "center", fontFamily: "sans-serif" }}>
+      <h1>Flash Anzan</h1>
+
+      {phase === "setup" && (
+        <div>
+          <label>Count: {count}<input type="range" min={2} max={15} value={count} onChange={(e) => setCount(+e.target.value)} /></label><br />
+          <label>Digits: {digits}<input type="range" min={1} max={3} value={digits} onChange={(e) => setDigits(+e.target.value)} /></label><br />
+          <label>Speed: {speed}ms<input type="range" min={200} max={2000} step={100} value={speed} onChange={(e) => setSpeed(+e.target.value)} /></label><br />
+          <button onClick={start}>Start</button>
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
+      )}
+
+      {phase === "flash" && (
+        <div style={{ fontSize: 120, height: 160 }}>{visible && numbers[index]}</div>
+      )}
+
+      {phase === "answer" && (
+        <div>
+          <p>What is the total?</p>
+          <input type="number" value={answer} onChange={(e) => setAnswer(e.target.value)} autoFocus />
+          <button onClick={submit} disabled={answer === ""}>Answer</button>
         </div>
-      </main>
-    </div>
+      )}
+
+      {phase === "result" && (
+        <div>
+          <h2>{isCorrect(numbers, Number(answer)) ? "Correct!" : "Wrong"}</h2>
+          <p>Numbers: {numbers.join(" + ")} = {sum(numbers)}</p>
+          <button onClick={() => setPhase("setup")}>Play again</button>
+        </div>
+      )}
+
+      <h3>Your recent games</h3>
+      <ul style={{ listStyle: "none", padding: 0 }}>
+        {history.map((r) => (
+          <li key={r.id}>{r.correct ? "✅" : "❌"} {r.count} numbers, {r.digits} digit(s), {r.speed_ms}ms</li>
+        ))}
+      </ul>
+    </main>
   );
 }
