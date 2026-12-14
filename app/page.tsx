@@ -24,11 +24,14 @@ export default function Home() {
   }
 
   useEffect(() => {
-    (async () => {
-      const { data } = await supabase.auth.getSession();
-      if (!data.session) await supabase.auth.signInAnonymously();
-      loadHistory();
-    })();
+  (async () => {
+    const { data } = await supabase.auth.getSession();
+    if (!data.session) {
+      const { error } = await supabase.auth.signInAnonymously();
+      if (error) console.error("Sign-in error:", error.message);
+    }
+    loadHistory();
+  })();
   }, []);
 
   // flash sequence: show number -> blank 150ms -> next number
@@ -49,11 +52,12 @@ export default function Home() {
   }
 
   async function submit() {
-    setPhase("result");
-    await supabase.from("scores").insert({
-      count, digits, speed_ms: speed, correct: isCorrect(numbers, Number(answer)),
-    });
-    loadHistory();
+  setPhase("result");
+  const { error } = await supabase.from("scores").insert({
+    count, digits, speed_ms: speed, correct: isCorrect(numbers, Number(answer)),
+  });
+  if (error) console.error("Insert error:", error.code, error.message);
+  loadHistory();
   }
 
   return (
