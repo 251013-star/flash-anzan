@@ -1,5 +1,7 @@
 # Flash Anzan
 
+[日本語版](README_ja.md)
+
 A browser-based mental arithmetic practice app. Choose how many numbers to flash, their digit length, and the interval; then enter their sum and review recent scores.
 
 ## Technologies and services
